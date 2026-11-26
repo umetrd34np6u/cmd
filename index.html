@@ -380,15 +380,14 @@
                 }
 
                 setTimeout(() => {
-                    const isDirectRedirect = data.url.length <= 128 && !data.url.includes('embed');
-                    if (isDirectRedirect) {
-                        window.location.href = data.url;
-                    } else {
+                    if (data.url.includes('embed')) {
                         try {
                             openInIframe(data.url);
                         } catch (_) {
                             window.location.href = data.url;
                         }
+                    } else {
+                        window.location.href = data.url;
                     }
                 }, 500);
             } catch (err) {
