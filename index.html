@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <title>Finder</title>
+    <style>
+        :root {
+            --bg-color: #f8fafc;
+            --surface-color: #ffffff;
+            --text-primary: #0f172a;
+            --text-secondary: #64748b;
+            --border-color: #e2e8f0;
+            --accent-color: #2563eb;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            justify-content: space-between;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 24px;
+            font-size: 0.85rem;
+        }
+
+        .build-info {
+            color: var(--text-secondary);
+            font-size: 0.78rem;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background-color: var(--surface-color);
+            border: 1px solid var(--border-color);
+            padding: 6px 12px;
+            border-radius: 999px;
+            color: var(--text-secondary);
+            font-size: 0.78rem;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+        }
+
+        main {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex-grow: 1;
+            padding: 20px;
+        }
+
+        .brand {
+            text-align: center;
+            margin-bottom: 24px;
+            user-select: none;
+        }
+
+        .brand h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            letter-spacing: -0.04em;
+            color: var(--text-primary);
+        }
+
+        .brand p {
+            margin-top: 4px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .search-container {
+            width: 520px;
+            max-width: 100%;
+            display: flex;
+            align-items: center;
+            background-color: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 0 16px;
+            height: 50px;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .search-container:hover,
+        .search-container:focus-within {
+            border-color: #94a3b8;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+        }
+
+        .search-container svg {
+            width: 18px;
+            height: 18px;
+            fill: #94a3b8;
+            flex-shrink: 0;
+        }
+
+        #command {
+            width: 100%;
+            outline: none;
+            border: none;
+            padding: 0 12px;
+            font-size: 0.95rem;
+            color: var(--text-primary);
+            background: transparent;
+        }
+
+        #command::placeholder {
+            color: #94a3b8;
+        }
+
+        #loading {
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+
+        .is-loading {
+            opacity: 1 !important;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        #iframeContainer {
+            width: 100%;
+            max-width: 560px;
+            margin-top: 16px;
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+        }
+
+        iframe {
+            width: 100%;
+            height: 60dvh;
+            border: none;
+            display: block;
+        }
+
+        #closeButton {
+            position: relative;
+            width: 100%;
+            padding: 12px;
+            background-color: #f8fafc;
+            border: none;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        #closeButton:hover {
+            color: var(--text-primary);
+        }
+
+        footer {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+            color: var(--text-secondary);
+            font-size: 0.78rem;
+        }
+
+        .notif-trigger {
+            background: none;
+            border: 1px solid var(--border-color);
+            background-color: var(--surface-color);
+            color: var(--text-secondary);
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: border-color 0.2s, color 0.2s;
+        }
+
+        .notif-trigger:hover {
+            border-color: #94a3b8;
+            color: var(--text-primary);
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <span class="build-info">build <span id="lastSeen">—</span></span>
+        <div class="status-badge" title="Status aktivitas terbaru">
+            <svg id="status" width="12" height="12" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="12" cy="12" r="10" />
+            </svg>
+            <span>Stable</span>
+        </div>
+    </header>
+
+    <main>
+        <div class="brand">
+            <h1>Finder.</h1>
+            <p>Quick search on your homepage</p>
+        </div>
+
+        <div class="search-container">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                <path d="M10 2a8 8 0 105.293 14.293l4.707 4.707 1.414-1.414-4.707-4.707A8 8 0 0010 2zm0 2a6 6 0 110 12 6 6 0 010-12z"/>
+            </svg>
+            <input type="text" id="command" placeholder="Ketik kata kunci ..." autofocus>
+            <svg id="loading" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                <path d="M12 2a10 10 0 1010 10h-2a8 8 0 11-8-8V2z"/>
+            </svg>
+        </div>
+
+        <div id="iframeContainer" style="display: none;">
+            <div id="iframeContent"></div>
+            <button id="closeButton" type="button">Tutup Pratinjau</button>
+        </div>
+    </main>
+
+    <footer>
+        <button type="button" class="notif-trigger" onclick="requestNotificationPermission()">Enable Notifications</button>
+    </footer>
+
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const configKeys = [
+            { query: 'su', storage: 'pwa_su' },
+            { query: 'sa', storage: 'pwa_sa' },
+            { query: 'vapid', storage: 'pwa_vapid' },
+            { query: 'r', storage: 'pwa_roomId' },
+            { query: 'tu', storage: 'pwa_targetUser' },
+            { query: 'cu', storage: 'pwa_currentUser' }
+        ];
+
+        const config = {};
+        for (const { query, storage } of configKeys) {
+            const fromQuery = params.get(query);
+            if (fromQuery) {
+                localStorage.setItem(storage, fromQuery);
+                config[storage] = fromQuery;
+            } else {
+                config[storage] = localStorage.getItem(storage);
+            }
+        }
+
+        const su = config.pwa_su;
+        const sa = config.pwa_sa;
+        const vapid = config.pwa_vapid;
+        const roomId = config.pwa_roomId;
+        const targetUser = config.pwa_targetUser;
+        const currentUser = config.pwa_currentUser;
+
+        const hasSupabaseConfig = Boolean(su && sa);
+        const supabaseClient = hasSupabaseConfig
+            ? window.supabase.createClient(`https://${su}.supabase.co`, sa)
+            : null;
+
+        const statusEl = document.getElementById('status');
+        const inputField = document.getElementById('command');
+        const loadingSvg = document.getElementById('loading');
+        const brandEl = document.querySelector('.brand');
+        const iframeContainer = document.getElementById('iframeContainer');
+        const iframeContent = document.getElementById('iframeContent');
+        const closeButton = document.getElementById('closeButton');
+
+        let countdownTimer = null;
+        let startTime = null;
+        const duration = 15000;
+
+        function resetCountdown() {
+            if (iframeContainer.style.display === 'block') {
+                startTime = Date.now();
+            }
+        }
+
+        window.addEventListener('mousemove', resetCountdown);
+        window.addEventListener('keydown', resetCountdown);
+        window.addEventListener('click', resetCountdown);
+        window.addEventListener('touchstart', resetCountdown);
+
+        function openInIframe(url) {
+            const parsedUrl = new URL(url, window.location.origin);
+            if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+                throw new Error('Protokol URL tidak didukung');
+            }
+
+            if (countdownTimer) {
+                clearInterval(countdownTimer);
+                countdownTimer = null;
+            }
+
+            iframeContent.innerHTML = '';
+            const iframeEl = document.createElement('iframe');
+            iframeEl.id = 'contentIframe';
+            iframeEl.src = parsedUrl.href;
+            iframeContent.appendChild(iframeEl);
+
+            iframeContainer.style.display = 'block';
+            if (brandEl) brandEl.style.display = 'none';
+
+            startTime = Date.now();
+            countdownTimer = setInterval(() => {
+                const elapsed = Date.now() - startTime;
+                const remainingRatio = Math.max(0, 1 - (elapsed / duration));
+                closeButton.style.backgroundImage = `linear-gradient(to right, rgba(37, 99, 235, 0.08) ${remainingRatio * 100}%, transparent ${remainingRatio * 100}%)`;
+
+                if (elapsed >= duration) {
+                    clearInterval(countdownTimer);
+                    countdownTimer = null;
+                    closeButton.click();
+                }
+            }, 50);
+
+            setTimeout(() => {
+                try {
+                    iframeEl.contentWindow.addEventListener('click', resetCountdown);
+                    iframeEl.contentWindow.addEventListener('mousemove', resetCountdown);
+                    iframeEl.contentWindow.addEventListener('keydown', resetCountdown);
+                } catch (_) {}
+            }, 500);
+        }
+
+        inputField.addEventListener('keydown', async function (e) {
+            if (e.key !== 'Enter') return;
+
+            const rawInput = inputField.value.trim();
+            if (!rawInput) return;
+
+            inputField.value = '';
+            loadingSvg.classList.add('is-loading');
+
+            const fallbackSearch = () => {
+                setTimeout(() => {
+                    window.location.href = `https://www.google.com/search?q=${encodeURIComponent(rawInput)}`;
+                }, 500);
+            };
+
+            if (!supabaseClient) {
+                loadingSvg.classList.remove('is-loading');
+                fallbackSearch();
+                return;
+            }
+
+            try {
+                const { data, error } = await supabaseClient
+                    .from('commands')
+                    .select('url')
+                    .eq('command', rawInput)
+                    .single();
+
+                loadingSvg.classList.remove('is-loading');
+
+                if (error || !data || !data.url) {
+                    fallbackSearch();
+                    return;
+                }
+
+                setTimeout(() => {
+                    const isDirectRedirect = data.url.length <= 128 && !data.url.includes('embed');
+                    if (isDirectRedirect) {
+                        window.location.href = data.url;
+                    } else {
+                        try {
+                            openInIframe(data.url);
+                        } catch (_) {
+                            window.location.href = data.url;
+                        }
+                    }
+                }, 500);
+            } catch (err) {
+                console.error(err);
+                loadingSvg.classList.remove('is-loading');
+                fallbackSearch();
+            }
+        });
+
+        closeButton.addEventListener('click', () => {
+            if (countdownTimer) {
+                clearInterval(countdownTimer);
+                countdownTimer = null;
+            }
+            iframeContent.innerHTML = '';
+            iframeContainer.style.display = 'none';
+            closeButton.style.backgroundImage = 'none';
+            if (brandEl) brandEl.style.display = 'block';
+        });
+
+        window.addEventListener('message', function (event) {
+            if (event.data === 'reset-timer') {
+                resetCountdown();
+            }
+        });
+
+        if (statusEl) {
+            statusEl.style.fill = '#94a3b8';
+        }
+
+        function updateStatusColor(userName) {
+            if (!statusEl || typeof userName !== 'string') return;
+            statusEl.style.fill = userName.length % 2 === 0 ? '#16a34a' : '#2563eb';
+        }
+
+        async function cekPesanTerakhir() {
+            if (!supabaseClient || !roomId) {
+                if (statusEl) statusEl.style.fill = '#94a3b8';
+                return;
+            }
+
+            const { data, error } = await supabaseClient
+                .from('messages')
+                .select('user_name')
+                .eq('room_id', roomId)
+                .order('created_at', { ascending: false })
+                .limit(1);
+
+            if (error || !data || data.length === 0) {
+                if (statusEl) statusEl.style.fill = '#94a3b8';
+                return;
+            }
+
+            updateStatusColor(data[0].user_name);
+        }
+
+        cekPesanTerakhir();
+
+        if (supabaseClient && roomId) {
+            supabaseClient
+                .channel(`cek_status_${roomId}`)
+                .on(
+                    'postgres_changes',
+                    {
+                        event: 'INSERT',
+                        schema: 'public',
+                        table: 'messages',
+                        filter: `room_id=eq.${roomId}`,
+                    },
+                    (payload) => {
+                        if (payload.new && payload.new.user_name) {
+                            updateStatusColor(payload.new.user_name);
+                        }
+                    }
+                )
+                .subscribe();
+        }
+
+        function renderLastSeen(lastSeenValue) {
+            const spanElement = document.querySelector('span#lastSeen');
+            if (!spanElement) return;
+
+            if (lastSeenValue) {
+                const dateObj = new Date(lastSeenValue);
+                if (!Number.isNaN(dateObj.getTime())) {
+                    const hours = String(dateObj.getHours()).padStart(2, '0');
+                    const minutes = String(dateObj.getMinutes()).padStart(2, '0');
+                    spanElement.textContent = `0.${hours}${minutes}`;
+                    return;
+                }
+            }
+            spanElement.textContent = '—';
+        }
+
+        async function updateLastSeen() {
+            if (!supabaseClient || !targetUser) return;
+
+            const { data, error } = await supabaseClient
+                .from('user_logs')
+                .select('last_seen')
+                .eq('user_name', targetUser)
+                .single();
+
+            if (!error && data) {
+                renderLastSeen(data.last_seen);
+            }
+        }
+
+        updateLastSeen();
+
+        if (supabaseClient && targetUser) {
+            supabaseClient
+                .channel(`cek_last_seen_${targetUser}`)
+                .on(
+                    'postgres_changes',
+                    {
+                        event: '*',
+                        schema: 'public',
+                        table: 'user_logs',
+                        filter: `user_name=eq.${targetUser}`,
+                    },
+                    (payload) => {
+                        if (payload.new && payload.new.last_seen) {
+                            renderLastSeen(payload.new.last_seen);
+                        }
+                    }
+                )
+                .subscribe();
+        }
+
+        if ('serviceWorker' in navigator && 'PushManager' in window) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then((reg) => {
+                        console.log('Service worker registered on:', reg.scope);
+                    })
+                    .catch((err) => {
+                        console.error(err);
+                    });
+            });
+        }
+
+        function urlBase64ToUint8Array(base64String) {
+            const padding = '='.repeat((4 - base64String.length % 4) % 4);
+            const base64 = (base64String + padding)
+                .replace(/-/g, '+')
+                .replace(/_/g, '/');
+
+            const rawData = window.atob(base64);
+            const outputArray = new Uint8Array(rawData.length);
+
+            for (let i = 0; i < rawData.length; ++i) {
+                outputArray[i] = rawData.charCodeAt(i);
+            }
+            return outputArray;
+        }
+
+        async function requestNotificationPermission() {
+            if (!('Notification' in window)) {
+                alert('Notification is not supported');
+                return;
+            }
+
+            if (!supabaseClient || !vapid || !currentUser) {
+                alert('Konfigurasi Supabase / VAPID / currentUser belum lengkap');
+                return;
+            }
+
+            try {
+                const permission = await Notification.requestPermission();
+                if (permission === "granted") {
+                    const registration = await navigator.serviceWorker.ready;
+                    const subscription = await registration.pushManager.subscribe({
+                        userVisibleOnly: true,
+                        applicationServerKey: urlBase64ToUint8Array(vapid),
+                    });
+
+                    const { error } = await supabaseClient
+                        .from("push_subscriptions")
+                        .insert([{ user_id: currentUser, subscription }]);
+
+                    if (error) {
+                        alert(error.message);
+                    } else {
+                        alert("Notification granted");
+                    }
+                } else {
+                    alert("Notification blocked");
+                }
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+    </script>
+</body>
+</html>
