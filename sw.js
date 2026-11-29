@@ -2,7 +2,8 @@ self.addEventListener('push', (event) => {
     let payload = {
         title: 'Notifikasi Baru',
         body: 'Ada pembaruan masuk.',
-        url: './'
+        url: './',
+        tag: 'default-notif' 
     };
 
     if (event.data) {
@@ -17,6 +18,8 @@ self.addEventListener('push', (event) => {
     event.waitUntil(
         self.registration.showNotification(payload.title, {
             body: payload.body,
+            tag: payload.tag,
+            renotify: true, 
             data: { url: payload.url }
         })
     );
