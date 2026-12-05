@@ -3,7 +3,9 @@ self.addEventListener('push', (event) => {
         title: 'Notifikasi Baru',
         body: 'Ada pembaruan masuk.',
         url: './',
-        tag: 'default-notif' 
+        tag: 'default-notif',
+        icon: './img/icon-192.png',
+        badge: './img/icon-192.png'
     };
 
     if (event.data) {
@@ -18,8 +20,10 @@ self.addEventListener('push', (event) => {
     event.waitUntil(
         self.registration.showNotification(payload.title, {
             body: payload.body,
+            icon: payload.icon,
+            badge: payload.badge,
             tag: payload.tag,
-            renotify: true, 
+            renotify: true,
             data: { url: payload.url }
         })
     );
