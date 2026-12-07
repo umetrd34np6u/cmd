@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="id">
+<head> 
+  <meta charset="UTF-8">
+  <title>Logbook</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#2a5c84">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Logbook">
+  <link id="pwa-manifest" rel="manifest">
+  <link id="pwa-apple-icon" rel="apple-touch-icon">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script> 
+  <style> 
+    :root { --bg: #efefe5; --primary: #2a5c84; --card-bg: #ffffff; --card-border: #e5e7eb; --text-main: #111827; --text-muted: #6b7280; --input-bg: #f3f4f6; --font-mono: monospace; } 
+    * { box-sizing: border-box; font-family: monospace; font-size: 0.8rem; } 
+    body { margin: 0; padding: 10px; background-color: var(--bg); color: var(--text-main); } 
+    div#syncStatus { position: fixed; top: 0; left: 0; width: 100%; height: 32px; line-height: 32px; background-color: #2a5c84; color: #ffffff; text-align: center; font-weight: bold; letter-spacing: 0.5px; z-index: 1000; border-bottom: 1px solid #ffedd5; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }  
+    div.header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 32px; max-width: 500px; margin: 0 auto 10px; }
+    details#roomList { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 6px; padding: 6px 10px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+    details#roomList summary { cursor: pointer; color: var(--primary); font-weight: bold; outline: none; }
+    details#roomList table { margin-top: 8px; width: 100%; border-collapse: collapse; }
+    details#roomList td { padding: 3px 4px; color: var(--text-muted); }
+    details#roomList input[type="checkbox"] { accent-color: var(--primary); cursor: pointer; }
+    details#roomList button { background: var(--primary); color: #ffffff; border: none; padding: 6px; border-radius: 4px; font-weight: bold; cursor: pointer; text-transform: uppercase; letter-spacing: 0.5px; }
+    details#roomList button:hover { opacity: 0.9; }
+    input[type='date']#filterDate { background: var(--card-bg); color: var(--text-main); border: 1px solid var(--card-border); padding: 6px 8px; border-radius: 6px; outline: none; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+    button#waAllEresepBtn, button#installPwaBtn { background: var(--primary); color: #ffffff; border: none; padding: 6px 10px; border-radius: 6px; font-weight: bold; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+    button#installPwaBtn { background: #1f4664; display: none; }
+    button#waAllEresepBtn:hover, button#installPwaBtn:hover { opacity: 0.9; }
+    div#patientContainer { width: 100%; max-width: 500px; padding: 0; box-sizing: border-box; }
+    div.patient-block { padding: 8px; background-color: var(--card-bg); border: 1px solid var(--card-border); margin-bottom: 12px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }   
+    div.patient-header { padding: 8px 10px; background: #f3f4f6; font-weight: bold; color: var(--text-main); border-radius: 6px; display: flex; flex-direction: column; gap: 5px; }
+    .patient-title-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .patient-info-left { display: flex; align-items: center; gap: 1rem; } 
+    .patient-info-left div { display: flex; align-items: center; color: var(--primary); }  
+    div.patient-content { padding: 10px 0 5px; display: grid; grid-template-columns: calc(50% - 5px) calc(50% - 5px); gap: 10px; }  
+    .subText { font-size: 0.75rem; color: var(--text-muted); font-weight: normal; } 
+    .badge-container { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+    .badge { background: #ffffff; border: 1px solid var(--card-border); padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; color: var(--text-main); font-family: monospace; }
+    .task-input, .therapy-input { margin-bottom: 8px; display: flex; gap: 4px; }
+    input[type='text'].task, input.todo-input { font-family: var(--font-mono); width: 100%; padding: 5px 8px; background: var(--input-bg); border: 1px solid var(--card-border); color: var(--text-main); border-radius: 4px; outline: none; }
+    input[type='text'].task:focus, input.todo-input:focus { border-color: var(--primary); background: #ffffff; }
+    .task-input button, .therapy-input button { font-family: var(--font-mono); background: var(--primary); color: #ffffff; border: none; padding: 0 8px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    .bullet-list { list-style: none; padding-left: 0; margin: 0; }
+    .bullet-list li { display: flex; align-items: center; gap: 8px; padding: 5px 6px; cursor: pointer; border-radius: 4px; margin-bottom: 3px; }  
+    .bullet-list li.status-1 .bullet-text { text-decoration: line-through; color: #9ca3af; font-weight: normal; } 
+    .bullet-list li.status-2 .bullet-text { text-decoration: none; color: #FF0000; font-weight: bold; } 
+    .bullet-list li.status-3 .bullet-text { text-decoration: none; color: #008000; font-weight: bold; }  
+    .room-options-menu { position: relative; display: inline-block; }
+    .options-btn { background: none; border: none; cursor: pointer; font-size: 1rem; font-weight: bold; color: var(--text-muted); padding: 2px 6px; border-radius: 4px; }
+    .options-btn:hover { background: #e5e7eb; color: var(--text-main); }
+    .options-dropdown { display: none; position: absolute; right: 0; top: 100%; background: #ffffff; border: 1px solid var(--card-border); border-radius: 6px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 100; min-width: 150px; }
+    .room-options-menu.active .options-dropdown { display: block; }
+    .options-dropdown button { display: block; width: 100%; text-align: left; background: none; border: none; padding: 8px 12px; font-family: monospace; font-size: 0.75rem; cursor: pointer; color: var(--text-main); }
+    .options-dropdown button:hover { background: var(--input-bg); }
+    .options-dropdown button.delete-option { color: #dc2626; border-top: 1px solid var(--card-border); }
+
+    .delete-btn { color: #9ca3af; cursor: pointer; } 
+    svg { height: .8rem; margin-right: 5px; }
+  </style>
+</head>
+<body>
+
+  <div id="syncStatus">Halo, selamat bekerja</div>
+  <div class="header">
+    <div style="flex: 1; min-width: 0;">
+      <details id="roomList">
+        <summary style="cursor: pointer;">Pilih Ruangan</summary>
+        <table>
+          <tr>
+            <td><label><input type="checkbox" name="room" value="301 Bed A"> 301a</label></td>
+            <td><label><input type="checkbox" name="room" value="301 Bed B"> 301b</label></td>
+          </tr>
+          <tr>
+            <td><label><input type="checkbox" name="room" value="302 Bed A"> 302a</label></td>
+            <td><label><input type="checkbox" name="room" value="302 Bed B"> 302b</label></td>
+          </tr> 
+          <tr>
+            <td><label><input type="checkbox" name="room" value="303 Bed A"> 303a</label></td>
+            <td><label><input type="checkbox" name="room" value="303 Bed B"> 303b</label></td>
+          </tr> 
+          <tr>
+            <td><label><input type="checkbox" name="room" value="304 Bed A"> 304a</label></td>
+            <td><label><input type="checkbox" name="room" value="304 Bed B"> 304b</label></td>
+          </tr> 
+          <tr>
+            <td><label><input type="checkbox" name="room" value="305 Bed A"> 305a</label></td>
+            <td><label><input type="checkbox" name="room" value="305 Bed B"> 305b</label></td>
+            <td><label><input type="checkbox" name="room" value="305 Bed C"> 305c</label></td>
+          </tr> 
+          <tr>
+            <td><label><input type="checkbox" name="room" value="306 Bed A"> 306a</label></td>
+            <td><label><input type="checkbox" name="room" value="306 Bed B"> 306b</label></td>
+            <td><label><input type="checkbox" name="room" value="306 Bed C"> 306c</label></td>
+          </tr> 
+          <tr>
+            <td><label><input type="checkbox" name="room" value="307 Bed A"> 307a</label></td>
+            <td><label><input type="checkbox" name="room" value="307 Bed B"> 307b</label></td>
+            <td><label><input type="checkbox" name="room" value="307 Bed C"> 307c</label></td>
+          </tr> 
+          <tr>
+            <td><label><input type="checkbox" name="room" value="308 Bed A"> 308a</label></td>
+            <td><label><input type="checkbox" name="room" value="308 Bed B"> 308b</label></td>
+            <td><label><input type="checkbox" name="room" value="308 Bed C"> 308c</label></td>
+          </tr> 
+          <tr>
+            <td><label><input type="checkbox" name="room" value="309 Bed A"> 309a</label></td>
+            <td><label><input type="checkbox" name="room" value="309 Bed B"> 309b</label></td>
+            <td><label><input type="checkbox" name="room" value="309 Bed C"> 309c</label></td>
+          </tr> 
+          <tr>
+            <td><label><input type="checkbox" name="room" value="310 Bed A"> 310a</label></td>
+            <td><label><input type="checkbox" name="room" value="310 Bed B"> 310b</label></td>
+            <td><label><input type="checkbox" name="room" value="310 Bed C"> 310c</label></td>
+            <td><label><input type="checkbox" name="room" value="310 Bed D"> 310d</label></td>
+          </tr> 
+          <tr>
+            <td><label><input type="checkbox" name="room" value="311 Bed A"> 311a</label></td>
+            <td><label><input type="checkbox" name="room" value="311 Bed B"> 311b</label></td>
+            <td><label><input type="checkbox" name="room" value="311 Bed C"> 311c</label></td>
+          </tr> 
+        </table>
+        <button type="button" onclick="addSelectedRooms()" style="width: 100%; margin-top: 5px;">Tambah</button>
+      </details>
+    </div>
+
+    <input class="task" type="date" id="filterDate" onchange="loadLogbookByDate()">
+    <button type="button" id="waAllEresepBtn" onclick="sendAllRedTherapiesViaWA()" title="Kirim permintaan e-resep semua pasien via WA">Rx</button>
+    <button type="button" id="installPwaBtn" title="Install aplikasi Logbook">Install</button>
+  </div>
+
+  <div style="display: flex; justify-content: center; width: 100%;">
+    <div id="patientContainer"></div>
+  </div>
+
+  <script>
+    // --- SETUP PWA (Icon SVG + Manifest Blob + Service Worker) ---
+    function createAppIconDataUrl(size = 192) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#2a5c84"/><rect x="44" y="34" width="104" height="128" rx="14" fill="#ffffff"/><rect x="70" y="24" width="52" height="22" rx="6" fill="#efefe5"/><line x1="64" y1="76" x2="128" y2="76" stroke="#2a5c84" stroke-width="8" stroke-linecap="round"/><line x1="64" y1="102" x2="128" y2="102" stroke="#2a5c84" stroke-width="8" stroke-linecap="round"/><line x1="64" y1="128" x2="104" y2="128" stroke="#dc2626" stroke-width="8" stroke-linecap="round"/></svg>`;
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    }
+
+    (function initPwaManifestAndSw() {
+      const icon192 = createAppIconDataUrl(192);
+      const icon512 = createAppIconDataUrl(512);
+
+      const appleIcon = document.getElementById("pwa-apple-icon");
+      if (appleIcon) appleIcon.href = icon192;
+
+      const manifestObj = {
+        name: "Logbook Pasien",
+        short_name: "Logbook",
+        start_url: ".",
+        scope: ".",
+        display: "standalone",
+        background_color: "#efefe5",
+        theme_color: "#2a5c84",
+        icons: [
+            { src: icon192, sizes: "192x192", type: "image/svg+xml", purpose: "any" },
+            { src: icon512, sizes: "512x512", type: "image/svg+xml", purpose: "any" }
+        ]
+      };
+
+      const manifestLink = document.getElementById("pwa-manifest");
+      if (manifestLink) {
+        const blob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
+        manifestLink.href = URL.createObjectURL(blob);
+      }
+
+      let deferredPrompt = null;
+      const installBtn = document.getElementById("installPwaBtn");
+
+      window.addEventListener("beforeinstallprompt", e => {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (installBtn) installBtn.style.display = "inline-block";
+      });
+
+      if (installBtn) {
+        installBtn.addEventListener("click", async () => {
+          if (!deferredPrompt) return;
+          deferredPrompt.prompt();
+          await deferredPrompt.userChoice;
+          deferredPrompt = null;
+          installBtn.style.display = "none";
+        });
+      }
+
+      window.addEventListener("appinstalled", () => {
+        deferredPrompt = null;
+        if (installBtn) installBtn.style.display = "none";
+      });
+
+      if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")) {
+        navigator.serviceWorker.register("./sw.js").catch(err => {
+          console.info("Registrasi sw.js dilewati/gagal (pastikan file sw.js tersedia jika ingin offline cache):", err.message);
+        });
+      }
+    })();
+
+    const su = localStorage.getItem("pwa_su");
+    const sa = localStorage.getItem("pwa_sa");
+    const wa = (localStorage.getItem("pwa_wa") || "").replace(/\D/g, "");
+
+    const supabaseClient = (su && sa && window.supabase?.createClient)
+      ? window.supabase.createClient(`https://${su}.supabase.co`, sa)
+      : null;
+
+    if (!supabaseClient) {
+      console.warn("Supabase client belum terinisialisasi: pastikan 'pwa_su' dan 'pwa_sa' sudah tersimpan di localStorage melalui halaman utama.");
+    }
+
+    // Tutup semua menu opsi ruangan saat klik di luar menu (dipasang sekali saja)
+    window.addEventListener("click", () => {
+      document.querySelectorAll(".room-options-menu.active").forEach(menu => {
+        menu.classList.remove("active");
+      });
+    });
+
+    function getLocalYYYYMMDD(dateObj = new Date()) {
+      const year = dateObj.getFullYear();
+      const month = String(dateObj.getMonth() + 1).padStart(2, "0");
+      const day = String(dateObj.getDate()).padStart(2, "0");
+      return `${year}${month}${day}`;
+    }
+
+    function getSelectedDate() {
+      const dateInput = document.getElementById("filterDate");
+      const date = dateInput?.value;
+      return date ? date.replace(/-/g, "") : null;
+    }
+
+    function setSyncingStatus() {
+      const el = document.getElementById("syncStatus");
+      if (el) el.textContent = "Syncing...";
+    }
+
+    function updateSyncStatus() {
+      const el = document.getElementById("syncStatus");
+      if (!el) return;
+      const now = new Date();
+      const hari = new Intl.DateTimeFormat("id-ID", { weekday: "long" }).format(now);
+      const formatted = `${hari}, ${now.toLocaleDateString("id-ID")} ${now.toLocaleTimeString("id-ID")}`;
+      el.textContent = `Synced: ${formatted}`;
+    }
+
+    function getTimeGreeting() {
+      const hour = new Date().getHours();
+      if (hour >= 4 && hour < 11) return "pagi";
+      if (hour >= 11 && hour < 15) return "siang";
+      if (hour >= 15 && hour < 18) return "sore";
+      return "malam";
+    }
+
+    function sendAllRedTherapiesViaWA() {
+      const blocks = Array.from(document.querySelectorAll(".patient-block"));
+      const sections = [];
+
+      blocks.forEach(block => {
+        const redTherapies = Array.from(block.querySelectorAll(".therapy-column .bullet-list li.status-2"))
+          .map(li => li.querySelector(".bullet-text")?.textContent.trim())
+          .filter(Boolean);
+
+        if (redTherapies.length === 0) return;
+
+        const patientName = block.querySelector(".patient-name-label")?.textContent.trim() || "-";
+        const noRm = block._patientData?.no_rm || "-";
+        const therapyLines = redTherapies.map(item => `- ${item}`).join("\n");
+
+        sections.push(`${patientName} / ${noRm}\n${therapyLines}`);
+      });
+
+      if (sections.length === 0) {
+        alert("Tidak ada terapi berwarna merah (status-2) pada pasien mana pun untuk e-resep!");
+        return;
+      }
+
+      if (!wa) {
+        alert("Nomor WhatsApp (pwa_wa) belum tersimpan di localStorage. Buka halaman utama dengan parameter ?wa=... terlebih dahulu.");
+        return;
+      }
+
+      const greeting = getTimeGreeting();
+      const message = `Selamat ${greeting} dokter, minta tolong eresep\n\n${sections.join("\n\n")}\n\nterimakasih`;
+      const encodedMessage = encodeURIComponent(message);
+      window.open(`https://wa.me/${wa}?text=${encodedMessage}`, "_blank");
+    }
+
+    function cleanDiagnosisText(rawDiagnosa) {
+      if (!rawDiagnosa) return "-";
+      let cleanText = String(rawDiagnosa)
+        .replace(/const diagnosa = patientData\.diagnosa_medis \|\| '-';/g, "");
+
+      let cleanDiagnose = cleanText
+        .replace(/\b\d+\.\s*/g, "")
+        .replace(/[\+\-\_]{2,}/g, "+")
+        .replace(/\s*[\+\-\_]\s*/g, ", ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      cleanDiagnose = cleanDiagnose.replace(/^,\s*|\s*,\s*$/g, "");
+      return cleanDiagnose || "-";
+    }
+
+    function buildVitalHtml(vitalSigns) {
+      if (!vitalSigns || typeof vitalSigns !== "object") {
+        return '<span class="badge">Vital: -</span>';
+      }
+
+      const td = `${vitalSigns.sistole || "-"}/${vitalSigns.diastole || "-"}`;
+      const nadi = `${vitalSigns.nadi || "-"}`;
+      const suhu = `${vitalSigns.suhu || "-"}`;
+      const rr = `${vitalSigns.respirasi || "-"}`;
+      const spo2 = `${vitalSigns.spo2 || "-"}`;
+
+      const badges = [
+        `<span class="badge">${td}</span>`,
+        `<span class="badge">${nadi}</span>`,
+        `<span class="badge">${suhu}</span>`,
+        `<span class="badge">${rr}</span>`,
+        `<span class="badge">${spo2}</span>`
+      ];
+
+      if (vitalSigns.status_oks && vitalSigns.status_oks != 0 && vitalSigns.status_oks !== "0") {
+        badges.push(`<span class="badge">${vitalSigns.status_oks} lpm</span>`);
+      }
+
+      return badges.join("\n");
+    }
+
+    function addSelectedRooms() {
+      const checked = document.querySelectorAll('input[name="room"]:checked');
+      const container = document.getElementById("patientContainer");
+      let added = false;
+
+      checked.forEach(cb => {
+        const alreadyExists = Array.from(container.children).some(
+          div => div.dataset.room === cb.value
+        );
+        if (!alreadyExists) {
+          container.appendChild(generatePatientBlock(cb.value));
+          added = true;
+        }
+        cb.checked = false;
+      });
+
+      const roomList = document.getElementById("roomList");
+      if (roomList) roomList.open = false;
+
+      if (added) {
+        autoSave();
+      }
+    }
+
+    function generatePatientBlock(room, patientData = {}) {
+      const block = document.createElement("div");
+      block.className = "patient-block";
+      block.dataset.room = room;
+
+      const patientName = patientData.patient_name || "-";
+      const no_rm = patientData.no_rm || "-";
+      const doctor_name = patientData.doctor_name || "-";
+      const cleanDiagnose = cleanDiagnosisText(patientData.diagnosa_medis);
+      const vitalHtml = buildVitalHtml(patientData.vital_signs);
+
+      block._patientData = {
+        no_rm,
+        doctor_name,
+        diagnosa_medis: cleanDiagnose,
+        vital_signs: patientData.vital_signs || null
+      };
+
+      block.innerHTML = `
+        <div class="patient-header">
+          <div class="patient-title-row">
+            <div class="patient-info-left">
+              <div>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><path d="M448 96L439.4 96C428.4 76.9 407.7 64 384 64L256 64C232.3 64 211.6 76.9 200.6 96L192 96C156.7 96 128 124.7 128 160L128 512C128 547.3 156.7 576 192 576L448 576C483.3 576 512 547.3 512 512L512 160C512 124.7 483.3 96 448 96zM264 176C250.7 176 240 165.3 240 152C240 138.7 250.7 128 264 128L376 128C389.3 128 400 138.7 400 152C400 165.3 389.3 176 376 176L264 176z"/></svg>
+                <span class="room-label"></span>
+              </div>
+              <div>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><path d="M320 312C386.3 312 440 258.3 440 192C440 125.7 386.3 72 320 72C253.7 72 200 125.7 200 192C200 258.3 253.7 312 320 312zM290.3 368C191.8 368 112 447.8 112 546.3C112 562.7 125.3 576 141.7 576L498.3 576C514.7 576 528 562.7 528 546.3C528 447.8 448.2 368 349.7 368L290.3 368z"/></svg>
+                <span class="patient-name-label"></span>
+              </div>
+            </div>
+            <div class="room-options-menu">
+              <button type="button" class="options-btn" title="Opsi">&#8942;</button>
+              <div class="options-dropdown">
+                <button type="button" class="delete-option">Hapus Ruangan</button>
+              </div>
+            </div>
+          </div>
+          <div class="badge-container">
+            <span class="badge doctor-badge"></span>
+          </div>
+          <div class="subText diagnosis-text"></div>
+          <div class="badge-container">
+            ${vitalHtml}
+          </div>
+        </div>
+        <div class="patient-content">
+          <div class="task-column">
+            <div class="task-input">
+              <input type="text" class="todo-input task" placeholder="Task"><button type="button">+</button>
+            </div>
+            <ul class="bullet-list"></ul>
+          </div>
+          <div class="therapy-column">
+            <div class="therapy-input">
+              <input type="text" class="todo-input task" placeholder="Therapy"><button type="button">+</button>
+            </div>
+            <ul class="bullet-list"></ul>
+          </div>
+        </div>
+      `;
+
+      block.querySelector(".room-label").textContent = room;
+      block.querySelector(".patient-name-label").textContent = patientName;
+      block.querySelector(".doctor-badge").textContent = doctor_name;
+      block.querySelector(".diagnosis-text").textContent = cleanDiagnose;
+
+      const optionsMenu = block.querySelector(".room-options-menu");
+      const optionsBtn = block.querySelector(".options-btn");
+      optionsBtn.addEventListener("click", e => {
+        e.stopPropagation();
+        document.querySelectorAll(".room-options-menu").forEach(m => {
+          if (m !== optionsMenu) m.classList.remove("active");
+        });
+        optionsMenu.classList.toggle("active");
+      });
+
+      block.querySelector(".delete-option").addEventListener("click", async e => {
+        e.preventDefault();
+        const isConfirmed = confirm(`Apakah Anda yakin ingin menghapus ruangan ${block.dataset.room}?`);
+        if (!isConfirmed) return;
+
+        const created_at = getSelectedDate() || getLocalYYYYMMDD();
+
+        if (!supabaseClient) {
+          block.remove();
+          return;
+        }
+
+        setSyncingStatus();
+        const { error } = await supabaseClient
+          .from("logbook")
+          .delete()
+          .eq("room", block.dataset.room)
+          .eq("created_at", created_at);
+
+        if (error) {
+          console.error("Delete failed:", error);
+          document.getElementById("syncStatus").textContent = "❌ Delete failed";
+        } else {
+          block.remove();
+          updateSyncStatus();
+        }
+      });
+
+      block.querySelectorAll(".task-input button, .therapy-input button").forEach(btn => {
+        btn.addEventListener("click", () => addBullet(btn));
+      });
+
+      activateEnterListeners(block);
+      return block;
+    }
+
+    function createListItem(ulElement, text, statusValue = 0) {
+      const li = document.createElement("li");
+      li.className = "clickable";
+      const safeStatus = Number.isInteger(Number(statusValue)) ? parseInt(statusValue, 10) : 0;
+      li.dataset.status = safeStatus;
+
+      if (safeStatus > 0) {
+        li.classList.add(`status-${safeStatus}`);
+      }
+
+      const delBtn = document.createElement("span");
+      delBtn.className = "delete-btn";
+      delBtn.innerHTML = "&#9746;";
+
+      const textSpan = document.createElement("span");
+      textSpan.className = "bullet-text";
+      textSpan.textContent = text;
+
+      li.append(delBtn, textSpan);
+
+      textSpan.addEventListener("click", () => {
+        let currentStatus = parseInt(li.dataset.status, 10) || 0;
+        if (currentStatus > 0) {
+          li.classList.remove(`status-${currentStatus}`);
+        }
+
+        currentStatus = (currentStatus + 1) % 4;
+        li.dataset.status = currentStatus;
+
+        if (currentStatus > 0) {
+          li.classList.add(`status-${currentStatus}`);
+        }
+
+        autoSave();
+      });
+
+      delBtn.addEventListener("click", e => {
+        e.stopPropagation();
+        li.remove();
+        autoSave();
+      });
+
+      ulElement.appendChild(li);
+    }
+
+    function addBullet(button) {
+      const input = button.previousElementSibling;
+      const column = button.closest(".task-column, .therapy-column");
+      const ul = column?.querySelector(".bullet-list");
+      const text = input?.value.trim();
+
+      if (!text || !ul) return;
+
+      createListItem(ul, text, 0);
+      input.value = "";
+      input.focus();
+      autoSave();
+    }
+
+    function activateEnterListeners(scope = document) {
+      scope.querySelectorAll(".todo-input").forEach(input => {
+        if (!input.hasAttribute("enterkeyhint")) {
+          input.setAttribute("enterkeyhint", "done");
+        }
+
+        if (input.dataset.enterBound === "true") return;
+        input.dataset.enterBound = "true";
+
+        input.addEventListener("keydown", e => {
+          if (e.isComposing || e.keyCode === 229) return;
+
+          if (e.key === "Enter") {
+            e.preventDefault();
+            e.stopPropagation();
+            input.nextElementSibling?.click();
+          }
+        });
+      });
+    }
+
+    function renderList(listElement, items) {
+      if (!listElement || !Array.isArray(items)) return;
+      listElement.innerHTML = "";
+
+      items.forEach(item => {
+        if (!item) return;
+        let initialStatus = 0;
+        if (item.status !== undefined && item.status !== null) {
+          initialStatus = parseInt(item.status, 10) || 0;
+        } else if (item.done === true) {
+          initialStatus = 1;
+        }
+        createListItem(listElement, item.text || "", initialStatus);
+      });
+    }
+
+    async function loadLogbookByDate() {
+      const date = getSelectedDate();
+      if (!date) return;
+
+      if (!supabaseClient) {
+        document.getElementById("syncStatus").textContent = "⚠️ Konfigurasi Supabase belum lengkap di localStorage";
+        return;
+      }
+
+      setSyncingStatus();
+      const { data, error } = await supabaseClient
+        .from("logbook")
+        .select("room, patient_name, no_rm, tasks, therapies, diagnosa_medis, vital_signs, doctor_name")
+        .eq("created_at", date)
+        .order("room", { ascending: true });
+
+      if (error) {
+        console.error("Load failed:", error);
+        document.getElementById("syncStatus").textContent = "❌ Load failed";
+        return;
+      }
+
+      const container = document.getElementById("patientContainer");
+      container.innerHTML = "";
+
+      (data || []).forEach(entry => {
+        const block = generatePatientBlock(entry.room, entry);
+        renderList(block.querySelector(".task-column .bullet-list"), entry.tasks);
+        renderList(block.querySelector(".therapy-column .bullet-list"), entry.therapies);
+        container.appendChild(block);
+      });
+
+      updateSyncStatus();
+    }
+
+    async function autoSave() {
+      const created_at = getSelectedDate() || getLocalYYYYMMDD();
+      const blocks = document.querySelectorAll(".patient-block");
+
+      const payload = Array.from(blocks).map(block => {
+        const room = block.dataset.room;
+        const meta = block._patientData || {};
+        const patientNameText = block.querySelector(".patient-name-label")?.textContent?.trim();
+
+        return {
+          room,
+          patient_name: patientNameText && patientNameText !== "-" ? patientNameText : null,
+          no_rm: meta.no_rm && meta.no_rm !== "-" ? meta.no_rm : null,
+          doctor_name: meta.doctor_name && meta.doctor_name !== "-" ? meta.doctor_name : null,
+          diagnosa_medis: meta.diagnosa_medis && meta.diagnosa_medis !== "-" ? meta.diagnosa_medis : null,
+          vital_signs: meta.vital_signs || null,
+          tasks: Array.from(block.querySelectorAll(".task-column .bullet-list li")).map(li => ({
+            text: li.querySelector(".bullet-text")?.textContent.trim() || "",
+            status: parseInt(li.dataset.status, 10) || 0
+          })),
+          therapies: Array.from(block.querySelectorAll(".therapy-column .bullet-list li")).map(li => ({
+            text: li.querySelector(".bullet-text")?.textContent.trim() || "",
+            status: parseInt(li.dataset.status, 10) || 0
+          })),
+          created_at
+        };
+      });
+
+      if (payload.length === 0) return;
+
+      if (!supabaseClient) {
+        document.getElementById("syncStatus").textContent = "⚠️ Tidak tersimpan (Supabase belum siap)";
+        return;
+      }
+
+      setSyncingStatus();
+
+      const { error } = await supabaseClient
+        .from("logbook")
+        .upsert(payload, { onConflict: "room,created_at" });
+
+      if (error) {
+        console.error("Auto-save failed:", error);
+        document.getElementById("syncStatus").textContent = `❌ Sync failed: ${error.message}`;
+      } else {
+        updateSyncStatus();
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, "0");
+      const day = String(now.getDate()).padStart(2, "0");
+
+      const dateInput = document.getElementById("filterDate");
+      if (dateInput) {
+        dateInput.value = `${year}-${month}-${day}`;
+      }
+      loadLogbookByDate();
+    });
+  </script>
+</body>
+</html>
