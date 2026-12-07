@@ -4,7 +4,7 @@ self.addEventListener('push', (event) => {
         body: 'Ada pembaruan masuk.',
         url: './',
         tag: 'default-notif',
-        icon: './img/icon-192.png',
+        icon: './img/icon-512.png',
         badge: './img/icon-192.png'
     };
 
@@ -30,5 +30,28 @@ self.addEventListener('push', (event) => {
 });
 
 self.addEventListener('notificationclick', (event) => {
-    event.notification.close(); 
+  event.notification.close();
+
+  const targetUrl = 'https://www.kompas.com';
+
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      // Cari tab milik origin yang sama (atau tab jendela pertama yang aktif)
+      for (const client of clientList) {
+        if ('focus' in client) {
+          return client.focus().then((focusedClient) => {
+            if ('navigate' in focusedClient && focusedClient.url !== targetUrl) {
+              return focusedClient.navigate(targetUrl);
+            }
+            return focusedClient;
+          });
+        }
+      }
+
+      // Fallback jika belum ada tab yang terbuka sama sekali
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+    })
+  );
 });
