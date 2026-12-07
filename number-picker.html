@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Random Number Minimal</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #171a21;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --border: #262b36;
+      --inner-border: #333a49;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 24px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 9px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .segmented button[aria-pressed="true"] {
+      background: var(--card);
+      color: var(--text);
+    }
+
+    .sound-toggle {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .display-area {
+      min-height: 160px;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+    }
+
+    .num-box {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(3.5rem, 12vw, 5rem);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      border-radius: 12px;
+      transition: transform 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+
+    /* Border dalam hanya aktif saat mode 2 angka */
+    .display-area.two-mode .num-box {
+      border: 1px solid var(--inner-border);
+      background: rgba(255, 255, 255, 0.015);
+    }
+
+    .num-box.rolling {
+      color: var(--muted);
+      transform: scale(0.96);
+    }
+
+    .num-box.settled {
+      color: var(--text);
+      transform: scale(1.04);
+    }
+
+    .roll-btn {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      background: var(--accent);
+      color: #061018;
+      font-size: 1rem;
+      font-weight: 700;
+      padding: 15px 20px;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.08s;
+    }
+
+    .roll-btn:hover {
+      opacity: 0.92;
+    }
+
+    .roll-btn:active {
+      transform: scale(0.99);
+    }
+
+    .roll-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="top-bar">
+      <div class="segmented" role="group" aria-label="Jumlah angka">
+        <button id="modeOne" type="button" aria-pressed="true">1 Angka</button>
+        <button id="modeTwo" type="button" aria-pressed="false">2 Angka</button>
+      </div>
+      <button id="soundBtn" class="sound-toggle" type="button" aria-pressed="true">Suara: ON</button>
+    </div>
+
+    <section id="displayArea" class="display-area" aria-live="polite">
+      <div id="num1" class="num-box settled">1</div>
+    </section>
+
+    <button id="rollBtn" class="roll-btn" type="button">Acak Angka</button>
+  </main>
+
+  <script>
+    const MIN = 1;
+    const MAX = 6;
+
+    let count = 1;
+    let soundEnabled = true;
+    let isRolling = false;
+    let audioCtx = null;
+
+    const modeOneBtn = document.getElementById("modeOne");
+    const modeTwoBtn = document.getElementById("modeTwo");
+    const soundBtn = document.getElementById("soundBtn");
+    const displayArea = document.getElementById("displayArea");
+    const num1El = document.getElementById("num1");
+    const rollBtn = document.getElementById("rollBtn");
+
+    function randomInt(min, max) {
+      if (window.crypto && window.crypto.getRandomValues) {
+        const range = max - min + 1;
+        const arr = new Uint32Array(1);
+        const maxValid = Math.floor(0xffffffff / range) * range;
+        do {
+          window.crypto.getRandomValues(arr);
+        } while (arr[0] >= maxValid);
+        return min + (arr[0] % range);
+      }
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playTickSound() {
+      if (!soundEnabled) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(520 + Math.random() * 140, now);
+      osc.frequency.exponentialRampToValueAtTime(180, now + 0.03);
+
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.035);
+    }
+
+    function playResultSound() {
+      if (!soundEnabled) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.09);
+
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.12);
+    }
+
+    function setMode(newCount) {
+      if (isRolling || count === newCount) return;
+      count = newCount;
+
+      const isOne = count === 1;
+      modeOneBtn.setAttribute("aria-pressed", String(isOne));
+      modeTwoBtn.setAttribute("aria-pressed", String(!isOne));
+
+      if (isOne) {
+        displayArea.classList.remove("two-mode");
+        const existingSecond = document.getElementById("num2");
+        if (existingSecond) existingSecond.remove();
+      } else {
+        displayArea.classList.add("two-mode");
+        if (!document.getElementById("num2")) {
+          const secondEl = document.createElement("div");
+          secondEl.id = "num2";
+          secondEl.className = "num-box settled";
+          secondEl.textContent = "1";
+          displayArea.appendChild(secondEl);
+        }
+      }
+    }
+
+    function roll() {
+      if (isRolling) return;
+      isRolling = true;
+      rollBtn.disabled = true;
+
+      const num2El = document.getElementById("num2");
+
+      num1El.classList.remove("settled");
+      num1El.classList.add("rolling");
+      if (count === 2 && num2El) {
+        num2El.classList.remove("settled");
+        num2El.classList.add("rolling");
+      }
+
+      const totalSteps = 12;
+      let step = 0;
+
+      function tick() {
+        step += 1;
+        num1El.textContent = String(randomInt(MIN, MAX));
+        if (count === 2 && num2El) {
+          num2El.textContent = String(randomInt(MIN, MAX));
+        }
+
+        playTickSound();
+
+        if (step < totalSteps) {
+          const delay = 35 + step * step * 2.2;
+          setTimeout(tick, delay);
+        } else {
+          num1El.textContent = String(randomInt(MIN, MAX));
+          num1El.classList.remove("rolling");
+          num1El.classList.add("settled");
+
+          if (count === 2 && num2El) {
+            num2El.textContent = String(randomInt(MIN, MAX));
+            num2El.classList.remove("rolling");
+            num2El.classList.add("settled");
+          }
+
+          playResultSound();
+
+          setTimeout(() => {
+            num1El.classList.remove("settled");
+            if (num2El) num2El.classList.remove("settled");
+            isRolling = false;
+            rollBtn.disabled = false;
+          }, 140);
+        }
+      }
+
+      tick();
+    }
+
+    modeOneBtn.addEventListener("click", () => setMode(1));
+    modeTwoBtn.addEventListener("click", () => setMode(2));
+
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.setAttribute("aria-pressed", String(soundEnabled));
+      soundBtn.textContent = soundEnabled ? "Suara: ON" : "Suara: OFF";
+      if (soundEnabled) playTickSound();
+    });
+
+    rollBtn.addEventListener("click", roll);
+  </script>
+</body>
+</html>
