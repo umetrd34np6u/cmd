@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kalkulator Minimalis</title>
+  <style>
+    :root {
+      --bg-card: #ffffff;
+      --bg-display: #f7f8fa;
+      --bg-btn: #f3f4f6;
+      --bg-btn-hover: #e5e7eb;
+      --bg-op: #eef2ff;
+      --bg-op-hover: #e0e7ff;
+      --bg-equal: #111827;
+      --bg-equal-hover: #1f2937;
+      --text-main: #111827;
+      --text-muted: #6b7280;
+      --text-op: #4338ca;
+      --border: #e5e7eb;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: transparent;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    .calc-embed {
+      width: 100%;
+      max-width: 320px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: 0 8px 24px rgba(17, 24, 39, 0.06);
+    }
+
+    .calc-display {
+      background: var(--bg-display);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      text-align: right;
+      min-height: 76px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .calc-expr {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      min-height: 1.2em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .calc-output {
+      font-size: 2rem;
+      font-weight: 600;
+      color: var(--text-main);
+      line-height: 1.15;
+      word-break: break-all;
+    }
+
+    .calc-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    button.calc-btn {
+      border: none;
+      border-radius: 12px;
+      height: 52px;
+      font-size: 1.1rem;
+      font-weight: 500;
+      cursor: pointer;
+      background: var(--bg-btn);
+      color: var(--text-main);
+      transition: background-color 0.15s ease, transform 0.06s ease;
+      user-select: none;
+    }
+
+    button.calc-btn:hover {
+      background: var(--bg-btn-hover);
+    }
+
+    button.calc-btn:active {
+      transform: scale(0.97);
+    }
+
+    button.calc-op {
+      background: var(--bg-op);
+      color: var(--text-op);
+      font-weight: 600;
+    }
+
+    button.calc-op:hover {
+      background: var(--bg-op-hover);
+    }
+
+    button.calc-equal {
+      background: var(--bg-equal);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    button.calc-equal:hover {
+      background: var(--bg-equal-hover);
+    }
+
+    button.calc-span-2 {
+      grid-column: span 2;
+    }
+  </style>
+</head>
+<body>
+  <div class="calc-embed" role="region" aria-label="Kalkulator Minimalis">
+    <div class="calc-display">
+      <div class="calc-expr" id="calcExpr"></div>
+      <div class="calc-output" id="calcOutput">0</div>
+    </div>
+
+    <div class="calc-grid">
+      <button type="button" class="calc-btn calc-op" data-action="clear">C</button>
+      <button type="button" class="calc-btn calc-op" data-action="backspace">⌫</button>
+      <button type="button" class="calc-btn calc-op" data-action="percent">%</button>
+      <button type="button" class="calc-btn calc-op" data-value="/">÷</button>
+
+      <button type="button" class="calc-btn" data-value="7">7</button>
+      <button type="button" class="calc-btn" data-value="8">8</button>
+      <button type="button" class="calc-btn" data-value="9">9</button>
+      <button type="button" class="calc-btn calc-op" data-value="*">×</button>
+
+      <button type="button" class="calc-btn" data-value="4">4</button>
+      <button type="button" class="calc-btn" data-value="5">5</button>
+      <button type="button" class="calc-btn" data-value="6">6</button>
+      <button type="button" class="calc-btn calc-op" data-value="-">−</button>
+
+      <button type="button" class="calc-btn" data-value="1">1</button>
+      <button type="button" class="calc-btn" data-value="2">2</button>
+      <button type="button" class="calc-btn" data-value="3">3</button>
+      <button type="button" class="calc-btn calc-op" data-value="+">+</button>
+
+      <button type="button" class="calc-btn calc-span-2" data-value="0">0</button>
+      <button type="button" class="calc-btn" data-value=".">,</button>
+      <button type="button" class="calc-btn calc-equal" data-action="calculate">=</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const outputEl = document.getElementById("calcOutput");
+      const exprEl = document.getElementById("calcExpr");
+      const gridEl = document.querySelector(".calc-grid");
+
+      let current = "0";
+      let previous = null;
+      let operator = null;
+      let shouldReset = false;
+
+      const opSymbols = { "+": "+", "-": "−", "*": "×", "/": "÷" };
+
+      function formatDisplay(numStr) {
+        if (numStr === "Error") return "Error";
+        const [intPart, decPart] = numStr.split(".");
+        const formattedInt = Number(intPart).toLocaleString("id-ID");
+        return decPart !== undefined ? `${formattedInt},${decPart}` : formattedInt;
+      }
+
+      function updateUI() {
+        outputEl.textContent = formatDisplay(current);
+        exprEl.textContent =
+          previous !== null && operator
+            ? `${formatDisplay(previous)} ${opSymbols[operator] || ""}`
+            : "";
+      }
+
+      function appendDigit(digit) {
+        if (current === "Error") {
+          current = digit === "." ? "0." : digit;
+          shouldReset = false;
+          return;
+        }
+        if (shouldReset) {
+          current = digit === "." ? "0." : digit;
+          shouldReset = false;
+          return;
+        }
+        if (digit === "." && current.includes(".")) return;
+        if (current === "0" && digit !== ".") {
+          current = digit;
+        } else {
+          current += digit;
+        }
+      }
+
+      function compute(a, b, op) {
+        const numA = parseFloat(a);
+        const numB = parseFloat(b);
+        if (Number.isNaN(numA) || Number.isNaN(numB)) return "Error";
+        if (op === "/" && numB === 0) return "Error";
+
+        let res = 0;
+        if (op === "+") res = numA + numB;
+        if (op === "-") res = numA - numB;
+        if (op === "*") res = numA * numB;
+        if (op === "/") res = numA / numB;
+
+        const rounded = Math.round((res + Number.EPSILON) * 1e10) / 1e10;
+        return String(rounded);
+      }
+
+      function chooseOperator(nextOp) {
+        if (current === "Error") return;
+        if (operator && !shouldReset) {
+          current = compute(previous, current, operator);
+        }
+        previous = current;
+        operator = nextOp;
+        shouldReset = true;
+      }
+
+      function calculate() {
+        if (current === "Error" || previous === null || !operator) return;
+        current = compute(previous, current, operator);
+        previous = null;
+        operator = null;
+        shouldReset = true;
+      }
+
+      function clearAll() {
+        current = "0";
+        previous = null;
+        operator = null;
+        shouldReset = false;
+      }
+
+      function backspace() {
+        if (current === "Error" || shouldReset) {
+          clearAll();
+          return;
+        }
+        current = current.length > 1 ? current.slice(0, -1) : "0";
+      }
+
+      function toPercent() {
+        if (current === "Error") return;
+        const val = parseFloat(current);
+        if (!Number.isNaN(val)) {
+          current = String(Math.round((val / 100 + Number.EPSILON) * 1e10) / 1e10);
+        }
+      }
+
+      gridEl.addEventListener("click", (e) => {
+        const btn = e.target.closest("button.calc-btn");
+        if (!btn) return;
+
+        const { value, action } = btn.dataset;
+        if (value !== undefined) {
+          if (["+", "-", "*", "/"].includes(value)) {
+            chooseOperator(value);
+          } else {
+            appendDigit(value);
+          }
+        } else if (action === "clear") {
+          clearAll();
+        } else if (action === "backspace") {
+          backspace();
+        } else if (action === "percent") {
+          toPercent();
+        } else if (action === "calculate") {
+          calculate();
+        }
+        updateUI();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key >= "0" && e.key <= "9") {
+          appendDigit(e.key);
+        } else if (e.key === "." || e.key === ",") {
+          appendDigit(".");
+        } else if (["+", "-", "*", "/"].includes(e.key)) {
+          chooseOperator(e.key);
+        } else if (e.key === "Enter" || e.key === "=") {
+          e.preventDefault();
+          calculate();
+        } else if (e.key === "Backspace") {
+          backspace();
+        } else if (e.key === "Escape") {
+          clearAll();
+        }
+        updateUI();
+      });
+
+      updateUI();
+    })();
+  </script>
+</body>
+</html>

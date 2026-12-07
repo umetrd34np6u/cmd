@@ -277,7 +277,7 @@
         </div>
 
         <nav class="quick-access" aria-label="Quick Access">
-            <a href="./log.html" id="logbookLink" class="quick-access-item" title="Buka Logbook">
+            <a href="./log.html" class="quick-access-item">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
                     <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
@@ -286,7 +286,7 @@
                 </svg>
                 <span>Logbook</span>
             </a>
-            <a href="./calculator.html" class="quick-access-item" title="Buka Calculator">
+            <a href="#" class="quick-access-item" onclick="openInIframe('https://umetrd34np6u.github.io/calculator.html')">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="4" y="2" width="16" height="20" rx="2"/>
                     <line x1="8" y1="6" x2="16" y2="6"/>
@@ -299,7 +299,7 @@
                 </svg>
                 <span>Calculator</span>
             </a>
-            <a href="./misc.html" class="quick-access-item" title="Buka Misc">
+            <!-- <a href="#" class="quick-access-item">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="3" width="7" height="7" rx="1"/>
                     <rect x="14" y="3" width="7" height="7" rx="1"/>
@@ -307,7 +307,7 @@
                     <rect x="3" y="14" width="7" height="7" rx="1"/>
                 </svg>
                 <span>Misc</span>
-            </a>
+            </a> -->
         </nav>
 
         <div id="iframeContainer" style="display: none;">
@@ -350,14 +350,7 @@
         const targetUser = config.pwa_targetUser;
         const currentUser = config.pwa_currentUser;
         const wa = config.pwa_wa;
-
-        const logbookLink = document.getElementById('logbookLink');
-        if (logbookLink && wa) {
-            const logUrl = new URL('./log.html', window.location.href);
-            logUrl.searchParams.set('wa', wa);
-            logbookLink.href = logUrl.toString();
-        }
-
+ 
         const hasSupabaseConfig = Boolean(su && sa);
         const supabaseClient = hasSupabaseConfig
             ? window.supabase.createClient(`https://${su}.supabase.co`, sa)
