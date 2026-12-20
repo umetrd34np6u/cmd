@@ -277,7 +277,7 @@
         </div>
 
         <nav class="quick-access" aria-label="Quick Access">
-            <a href="./log.html" class="quick-access-item">
+            <a id="logbookLink" href="./log.html" class="quick-access-item">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
                     <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
@@ -342,6 +342,17 @@
                 config[storage] = localStorage.getItem(storage);
             }
         }
+
+        const logbookLink = document.getElementById('logbookLink');
+        if (logbookLink) {
+            const logbookParams = new URLSearchParams();
+            if (su) logbookParams.set('su', su);
+            if (sa) logbookParams.set('sa', sa);
+            if (wa) logbookParams.set('wa', wa);
+
+            const queryString = logbookParams.toString();
+            logbookLink.href = queryString ? `./log.html?${queryString}` : './log.html';
+}
 
         const su = config.pwa_su;
         const sa = config.pwa_sa;

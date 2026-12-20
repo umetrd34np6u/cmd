@@ -199,16 +199,52 @@
       }
     })();
 
-    const su = localStorage.getItem("pwa_su");
-    const sa = localStorage.getItem("pwa_sa");
-    const wa = (localStorage.getItem("pwa_wa") || "").replace(/\D/g, "");
+    function resolveConfigFromUrlAndStorage() {
+      const params = new URLSearchParams(window.location.search);
+
+      const urlSu = params.get("su")?.trim();
+      const urlSa = params.get("sa")?.trim();
+      const urlWa = params.get("wa")?.trim();
+
+      if (urlSu) {
+        try { localStorage.setItem("pwa_su", urlSu); } catch (_) {}
+      }
+      if (urlSa) {
+        try { localStorage.setItem("pwa_sa", urlSa); } catch (_) {}
+      }
+      if (urlWa !== null && urlWa !== undefined && params.has("wa")) {
+        try { localStorage.setItem("pwa_wa", urlWa); } catch (_) {}
+      }
+
+      let storageSu = "";
+      let storageSa = "";
+      let storageWa = "";
+      try {
+        storageSu = localStorage.getItem("pwa_su") || "";
+        storageSa = localStorage.getItem("pwa_sa") || "";
+        storageWa = localStorage.getItem("pwa_wa") || "";
+      } catch (_) {}
+
+      const su = urlSu || storageSu;
+      const sa = urlSa || storageSa;
+      const waRaw = (urlWa !== null && params.has("wa")) ? urlWa : storageWa;
+      const wa = String(waRaw || "").replace(/\D/g, "");
+
+      return { su, sa, wa };
+    }
+
+    const { su, sa } = resolveConfigFromUrlAndStorage();
+
+    function getWaNumber() {
+      return resolveConfigFromUrlAndStorage().wa;
+    }
 
     const supabaseClient = (su && sa && window.supabase?.createClient)
       ? window.supabase.createClient(`https://${su}.supabase.co`, sa)
       : null;
 
     if (!supabaseClient) {
-      console.warn("Supabase client belum terinisialisasi: pastikan 'pwa_su' dan 'pwa_sa' sudah tersimpan di localStorage melalui halaman utama.");
+      console.warn("Supabase client belum terinisialisasi: pastikan parameter ?su=...&sa=... ada di URL atau 'pwa_su' & 'pwa_sa' sudah tersimpan di localStorage.");
     }
 
     // Tutup semua menu opsi ruangan saat klik di luar menu (dipasang sekali saja)
@@ -276,8 +312,9 @@
         return;
       }
 
+      const wa = getWaNumber();
       if (!wa) {
-        alert("Nomor WhatsApp (pwa_wa) belum tersimpan di localStorage. Buka halaman utama dengan parameter ?wa=... terlebih dahulu.");
+        alert("Nomor WhatsApp (wa) belum tersedia di parameter URL (?wa=...) maupun localStorage (pwa_wa).");
         return;
       }
 
@@ -567,7 +604,7 @@
       if (!date) return;
 
       if (!supabaseClient) {
-        document.getElementById("syncStatus").textContent = "⚠️ Konfigurasi Supabase belum lengkap di localStorage";
+        document.getElementById("syncStatus").textContent = "⚠️ Konfigurasi Supabase belum lengkap (cek URL ?su=...&sa=... atau localStorage)";
         return;
       }
 
