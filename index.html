@@ -270,7 +270,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
                 <path d="M10 2a8 8 0 105.293 14.293l4.707 4.707 1.414-1.414-4.707-4.707A8 8 0 0010 2zm0 2a6 6 0 110 12 6 6 0 010-12z"/>
             </svg>
-            <input type="text" id="command" placeholder="Ketik kata kunci ..." autofocus>
+            <input type="text" id="command" placeholder="Type something ..." autofocus>
             <svg id="loading" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
                 <path d="M12 2a10 10 0 1010 10h-2a8 8 0 11-8-8V2z"/>
             </svg>
@@ -312,7 +312,7 @@
 
         <div id="iframeContainer" style="display: none;">
             <div id="iframeContent"></div>
-            <button id="closeButton" type="button">Tutup Pratinjau</button>
+            <button id="closeButton" type="button">Close</button>
         </div>
     </main>
 
@@ -343,17 +343,6 @@
             }
         }
 
-        const logbookLink = document.getElementById('logbookLink');
-        if (logbookLink) {
-            const logbookParams = new URLSearchParams();
-            if (su) logbookParams.set('su', su);
-            if (sa) logbookParams.set('sa', sa);
-            if (wa) logbookParams.set('wa', wa);
-
-            const queryString = logbookParams.toString();
-            logbookLink.href = queryString ? `./log.html?${queryString}` : './log.html';
-}
-
         const su = config.pwa_su;
         const sa = config.pwa_sa;
         const vapid = config.pwa_vapid;
@@ -375,6 +364,17 @@
         const iframeContainer = document.getElementById('iframeContainer');
         const iframeContent = document.getElementById('iframeContent');
         const closeButton = document.getElementById('closeButton');
+
+        const logbookLink = document.getElementById('logbookLink');
+        if (logbookLink) {
+            const logbookParams = new URLSearchParams();
+            if (su) logbookParams.set('su', su);
+            if (sa) logbookParams.set('sa', sa);
+            if (wa) logbookParams.set('wa', wa);
+
+            const queryString = logbookParams.toString();
+            logbookLink.href = queryString ? `./log.html?${queryString}` : './log.html';
+}
 
         let countdownTimer = null;
         let startTime = null;

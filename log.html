@@ -261,6 +261,38 @@
       return `${year}${month}${day}`;
     }
 
+    function yyyymmddToInputDate(yyyymmdd) {
+      const digits = String(yyyymmdd || "").replace(/\D/g, "");
+      if (!/^\d{8}$/.test(digits)) return null;
+      return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+    }
+
+    async function fetchLatestCreatedAtDate() {
+      const fallbackYyyymmdd = getLocalYYYYMMDD();
+      const fallbackInputDate = yyyymmddToInputDate(fallbackYyyymmdd);
+
+      if (!supabaseClient) {
+        return fallbackInputDate;
+      }
+
+      setSyncingStatus();
+      const { data, error } = await supabaseClient
+        .from("logbook")
+        .select("created_at")
+        .not("created_at", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(1);
+
+      if (error) {
+        console.error("Fetch latest created_at failed:", error);
+        return fallbackInputDate;
+      }
+
+      const latestRaw = data?.[0]?.created_at;
+      const latestInputDate = yyyymmddToInputDate(latestRaw);
+      return latestInputDate || fallbackInputDate;
+    }
+
     function getSelectedDate() {
       const dateInput = document.getElementById("filterDate");
       const date = dateInput?.value;
@@ -683,17 +715,13 @@
       }
     }
 
-    window.addEventListener("DOMContentLoaded", () => {
-      const now = new Date();
-      const year = now.getFullYear();
-      const month = String(now.getMonth() + 1).padStart(2, "0");
-      const day = String(now.getDate()).padStart(2, "0");
-
+    window.addEventListener("DOMContentLoaded", async () => {
       const dateInput = document.getElementById("filterDate");
-      if (dateInput) {
-        dateInput.value = `${year}-${month}-${day}`;
+      const initialDate = await fetchLatestCreatedAtDate();
+      if (dateInput && initialDate) {
+        dateInput.value = initialDate;
       }
-      loadLogbookByDate();
+      await loadLogbookByDate();
     });
   </script>
 </body>
