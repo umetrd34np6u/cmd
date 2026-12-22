@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Link Saver</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --text: #171717;
+      --muted: #737373;
+      --border: #e5e5e5;
+      --border-strong: #d4d4d4;
+      --btn-bg: #171717;
+      --btn-hover: #262626;
+      --btn-text: #ffffff;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --danger-soft: #fef2f2;
+      --danger-border: #fecaca;
+      --radius: 10px;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 40px 16px 64px;
+    }
+
+    .header {
+      margin-bottom: 24px;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .header p {
+      margin: 4px 0 0;
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .missing-card {
+      margin-bottom: 24px;
+    }
+
+    .missing-card h2 {
+      margin: 0 0 6px;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .missing-card p {
+      margin: 0 0 14px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .missing-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .link-form {
+      margin-bottom: 28px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: #404040;
+      margin-bottom: 4px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 9px 12px;
+      font-size: 0.875rem;
+      font-family: inherit;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .field input:focus {
+      border-color: var(--text);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 500;
+      border-radius: 8px;
+      padding: 9px 14px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--btn-bg);
+      color: var(--btn-text);
+      border: 1px solid var(--btn-bg);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--btn-hover);
+    }
+
+    .list-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .list-header h2 {
+      margin: 0;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #404040;
+    }
+
+    .list-count {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .links-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .link-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: border-color 0.15s ease;
+    }
+
+    .link-item:hover {
+      border-color: var(--border-strong);
+    }
+
+    .link-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .link-title {
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .link-url {
+      margin: 2px 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .link-actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn-open {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      padding: 6px 12px;
+      font-size: 0.8rem;
+    }
+
+    .btn-open:hover {
+      background: #f5f5f5;
+    }
+
+    .btn-delete {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border: 1px solid var(--danger-border);
+      padding: 6px 12px;
+      font-size: 0.8rem;
+    }
+
+    .btn-delete:hover {
+      background: #fee2e2;
+    }
+
+    .empty-state,
+    .status-text {
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+      padding: 28px 16px;
+      text-align: center;
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+
+    .error-text {
+      color: var(--danger);
+      font-size: 0.875rem;
+      padding: 12px 0;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Modal Konfirmasi Delete */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 380px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+    }
+
+    .modal h3 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .modal p {
+      margin: 8px 0 0;
+      font-size: 0.875rem;
+      color: #525252;
+    }
+
+    .modal-actions {
+      margin-top: 20px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .btn-cancel {
+      background: var(--surface);
+      color: #404040;
+      border: 1px solid var(--border-strong);
+      padding: 7px 14px;
+      font-size: 0.85rem;
+    }
+
+    .btn-cancel:hover:not(:disabled) {
+      background: #f5f5f5;
+    }
+
+    .btn-confirm-delete {
+      background: var(--danger);
+      color: #ffffff;
+      border: 1px solid var(--danger);
+      padding: 7px 14px;
+      font-size: 0.85rem;
+    }
+
+    .btn-confirm-delete:hover:not(:disabled) {
+      background: var(--danger-hover);
+    }
+
+    @media (min-width: 640px) {
+      .container {
+        padding: 52px 24px 72px;
+      }
+
+      .card {
+        padding: 20px;
+      }
+
+      .missing-grid {
+        grid-template-columns: 1fr 1fr auto;
+        align-items: end;
+      }
+
+      .form-grid {
+        grid-template-columns: 1fr 1fr auto;
+        align-items: end;
+      }
+
+      .btn-primary {
+        width: auto;
+        padding: 9px 18px;
+      }
+
+      .link-item {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>Link Saver</h1>
+      <p>Simpan dan buka tautan penting dengan cepat.</p>
+    </header>
+
+    <!-- Tampil jika parameter URL belum lengkap -->
+    <section id="missing-params-card" class="card missing-card">
+      <h2>Parameter URL Belum Lengkap</h2>
+      <p>
+        Buka halaman dengan <code>?supabase_url=xxxx&amp;supabase_key=eyJ...</code> (cukup isi <code>xxxx</code> saja, tanpa <code>https://</code> dan tanpa <code>.supabase.co</code>).
+      </p>
+      <form id="param-redirect-form" class="missing-grid">
+        <div class="field">
+          <label for="param-ref">Project Ref (xxxx)</label>
+          <input
+            id="param-ref"
+            type="text"
+            required
+            placeholder="xxxx"
+          />
+        </div>
+        <div class="field">
+          <label for="param-key">Supabase Anon Key</label>
+          <input
+            id="param-key"
+            type="text"
+            required
+            placeholder="eyJ..."
+          />
+        </div>
+        <button type="submit" class="btn btn-primary">Buka Link</button>
+      </form>
+    </section>
+
+    <!-- Form Input Link Baru -->
+    <form id="link-form" class="card link-form hidden">
+      <div class="form-grid">
+        <div class="field">
+          <label for="title">Judul</label>
+          <input
+            id="title"
+            type="text"
+            required
+            placeholder="Contoh: Dokumentasi MDN"
+          />
+        </div>
+        <div class="field">
+          <label for="url">Link</label>
+          <input
+            id="url"
+            type="url"
+            required
+            placeholder="https://developer.mozilla.org"
+          />
+        </div>
+        <button type="submit" id="save-btn" class="btn btn-primary">
+          Simpan
+        </button>
+      </div>
+    </form>
+
+    <!-- Daftar Link Tersimpan -->
+    <section id="links-section" class="hidden">
+      <div class="list-header">
+        <h2>Link Tersimpan</h2>
+        <span id="link-count" class="list-count">0 link</span>
+      </div>
+
+      <div id="links-list" class="links-list">
+        <div class="status-text">Memuat link...</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal Konfirmasi Delete -->
+  <div id="delete-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal">
+      <h3 id="delete-modal-title">Hapus Link?</h3>
+      <p>
+        Yakin ingin menghapus <strong id="delete-target-title"></strong>? Tindakan ini tidak bisa dibatalkan.
+      </p>
+      <div class="modal-actions">
+        <button type="button" id="cancel-delete-btn" class="btn btn-cancel">
+          Batal
+        </button>
+        <button type="button" id="confirm-delete-btn" class="btn btn-confirm-delete">
+          Hapus
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const missingParamsCard = document.getElementById('missing-params-card');
+    const paramRedirectForm = document.getElementById('param-redirect-form');
+    const paramRefInput = document.getElementById('param-ref');
+    const paramKeyInput = document.getElementById('param-key');
+
+    const linkForm = document.getElementById('link-form');
+    const linksSection = document.getElementById('links-section');
+    const titleInput = document.getElementById('title');
+    const urlInput = document.getElementById('url');
+    const saveBtn = document.getElementById('save-btn');
+    const linksList = document.getElementById('links-list');
+    const linkCount = document.getElementById('link-count');
+
+    const deleteModal = document.getElementById('delete-modal');
+    const deleteTargetTitle = document.getElementById('delete-target-title');
+    const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
+    const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+
+    let supabaseClient = null;
+    let pendingDeleteId = null;
+
+    function extractProjectRef(rawRef) {
+      return rawRef
+        .trim()
+        .replace(/^https?:\/\//i, '')
+        .replace(/\.supabase\.co\/?$/i, '')
+        .replace(/\/.*$/, '')
+        .trim();
+    }
+
+    function getParamsFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const rawRef = params.get('supabase_url') || params.get('su') || '';
+      const rawKey = params.get('supabase_key') || params.get('sa') || '';
+      return {
+        ref: extractProjectRef(rawRef),
+        key: rawKey.trim()
+      };
+    }
+
+    paramRedirectForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const ref = extractProjectRef(paramRefInput.value);
+      const key = paramKeyInput.value.trim();
+      if (!ref || !key) return;
+
+      const nextParams = new URLSearchParams(window.location.search);
+      nextParams.set('supabase_url', ref);
+      nextParams.set('supabase_key', key);
+      window.location.search = nextParams.toString();
+    });
+
+    function normalizeUrl(rawUrl) {
+      const trimmed = rawUrl.trim();
+      if (!/^https?:\/\//i.test(trimmed)) {
+        return `https://${trimmed}`;
+      }
+      return trimmed;
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function renderLinks(items) {
+      linkCount.textContent = `${items.length} link`;
+
+      if (!items.length) {
+        linksList.innerHTML = `<div class="empty-state">Belum ada link yang disimpan.</div>`;
+        return;
+      }
+
+      linksList.innerHTML = items
+        .map(
+          (item) => `
+          <div class="link-item">
+            <div class="link-info">
+              <h3 class="link-title">${escapeHtml(item.title)}</h3>
+              <p class="link-url">${escapeHtml(item.url)}</p>
+            </div>
+            <div class="link-actions">
+              <a
+                href="${escapeHtml(item.url)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn btn-open"
+              >
+                Open
+              </a>
+              <button
+                type="button"
+                class="btn btn-delete"
+                onclick="openDeleteModal('${item.id}', '${escapeHtml(item.title).replace(/'/g, "\\'")}')"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    async function fetchLinks() {
+      if (!supabaseClient) return;
+      linksList.innerHTML = `<div class="status-text">Memuat link...</div>`;
+
+      const { data, error } = await supabaseClient
+        .from('links')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        linksList.innerHTML = `<p class="error-text">Gagal memuat link: ${escapeHtml(error.message)}</p>`;
+        return;
+      }
+
+      renderLinks(data);
+    }
+
+    linkForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!supabaseClient) return;
+
+      const title = titleInput.value.trim();
+      const url = normalizeUrl(urlInput.value);
+      if (!title || !url) return;
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = '...';
+
+      const { error } = await supabaseClient
+        .from('links')
+        .insert([{ title, url }]);
+
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Simpan';
+
+      if (error) {
+        alert('Gagal menyimpan link: ' + error.message);
+        return;
+      }
+
+      titleInput.value = '';
+      urlInput.value = '';
+      titleInput.focus();
+      await fetchLinks();
+    });
+
+    window.openDeleteModal = function (id, title) {
+      pendingDeleteId = id;
+      deleteTargetTitle.textContent = `"${title}"`;
+      deleteModal.classList.add('is-open');
+    };
+
+    function closeDeleteModal() {
+      pendingDeleteId = null;
+      deleteModal.classList.remove('is-open');
+    }
+
+    cancelDeleteBtn.addEventListener('click', closeDeleteModal);
+
+    deleteModal.addEventListener('click', (e) => {
+      if (e.target === deleteModal) closeDeleteModal();
+    });
+
+    confirmDeleteBtn.addEventListener('click', async () => {
+      if (!pendingDeleteId || !supabaseClient) return;
+
+      confirmDeleteBtn.disabled = true;
+      confirmDeleteBtn.textContent = 'Menghapus...';
+
+      const { error } = await supabaseClient
+        .from('links')
+        .delete()
+        .eq('id', pendingDeleteId);
+
+      confirmDeleteBtn.disabled = false;
+      confirmDeleteBtn.textContent = 'Hapus';
+
+      if (error) {
+        alert('Gagal menghapus link: ' + error.message);
+        return;
+      }
+
+      closeDeleteModal();
+      await fetchLinks();
+    });
+
+    const { ref, key } = getParamsFromUrl();
+    if (ref && key) {
+      const supabaseUrl = `https://${ref}.supabase.co`;
+      missingParamsCard.classList.add('hidden');
+      linkForm.classList.remove('hidden');
+      linksSection.classList.remove('hidden');
+      supabaseClient = supabase.createClient(supabaseUrl, key);
+      fetchLinks();
+    } else {
+      missingParamsCard.classList.remove('hidden');
+      linkForm.classList.add('hidden');
+      linksSection.classList.add('hidden');
+    }
+  </script>
+</body>
+</html>
